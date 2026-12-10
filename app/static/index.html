@@ -1,0 +1,2247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriFace-Shield — Zero-Trust 1:1 Biometric Verification</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --bg-canvas: #090c10;
+      --bg-panel: #11161d;
+      --bg-well: #171f29;
+      --bg-elevated: #1e2835;
+      --text-primary: #f3f6fa;
+      --text-muted: #8e9bae;
+      --accent-emerald: #10b981;
+      --accent-sky: #38bdf8;
+      --accent-amber: #f59e0b;
+      --accent-crimson: #ef4444;
+      --line-hairline: rgba(243, 246, 250, 0.08);
+      --font-sans: "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+    }
+
+    [data-theme="light"] {
+      --bg-canvas: #f2f5f9;
+      --bg-panel: #ffffff;
+      --bg-well: #e9eff6;
+      --bg-elevated: #dde6f0;
+      --text-primary: #0f172a;
+      --text-muted: #475569;
+      --line-hairline: rgba(15, 23, 42, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-size: clamp(0.94rem, 0.9rem + 0.18vw, 1rem);
+      line-height: 1.5;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      padding: 20px 20px 44px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 12px;
+      left: 16px;
+      transform: translateY(-220%);
+      min-height: 44px;
+      padding: 10px 16px;
+      display: inline-flex;
+      align-items: center;
+      background: var(--accent-sky);
+      color: #06131f;
+      font-weight: 700;
+      border-radius: 8px;
+      text-decoration: none;
+      z-index: 100;
+      transition: transform 0.15s ease-out;
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    main {
+      width: 100%;
+      max-width: 1180px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding-bottom: 14px;
+      box-shadow: inset 0 -1px 0 var(--line-hairline);
+    }
+
+    .brand-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.55rem);
+      font-weight: 700;
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status-pill {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 8px;
+      background: var(--bg-panel);
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-pill.pass { color: var(--accent-emerald); }
+    .status-pill.pass .dot { background: var(--accent-emerald); }
+    .status-pill.warn { color: var(--accent-amber); }
+    .status-pill.warn .dot { background: var(--accent-amber); }
+    .status-pill.reject { color: var(--accent-crimson); }
+    .status-pill.reject .dot { background: var(--accent-crimson); }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.42fr) minmax(330px, 0.92fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 940px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), inset 0 0 0 1px var(--line-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Integrated dual-zone optical diffuser chassis surrounding the raw HD feed. */
+    .scanner-chassis {
+      position: relative;
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr) 26px;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 10px;
+      background: var(--bg-well);
+    }
+
+    .diffuser-zone {
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      opacity: 0.35;
+      transition: opacity 0.14s ease-out;
+    }
+
+    .scanner-chassis.challenge .diffuser-zone,
+    .scanner-chassis.pass .diffuser-zone,
+    .scanner-chassis.reject .diffuser-zone {
+      opacity: 0.96;
+    }
+
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #06080c;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+    }
+
+    #hudCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .camera-idle {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 6px;
+      background: rgba(9, 12, 16, 0.9);
+      color: #cbd5e1;
+      transition: opacity 0.18s ease-out;
+    }
+
+    .camera-idle.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .viewport-hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      background: rgba(9, 12, 16, 0.82);
+      color: #f3f6fa;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-pill.live { color: var(--accent-emerald); }
+
+    /* Instant client-side Pre-Flight Readiness Strip */
+    .preflight-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .preflight-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .preflight-item {
+      background: var(--bg-well);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .preflight-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .preflight-val {
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mic-meter {
+      width: 56px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-canvas);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .mic-fill {
+      width: 100%;
+      height: 100%;
+      background: var(--accent-emerald);
+      transform-origin: left center;
+      transform: scaleX(0.04);
+      transition: transform 0.1s ease-out;
+    }
+
+    /* Authoritative Identity Verification Receipt */
+    .receipt-card {
+      background: var(--bg-well);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: inset 0 0 0 1px var(--line-hairline);
+    }
+
+    .receipt-card.pass {
+      box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.45);
+    }
+
+    .receipt-card.reject {
+      box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.45);
+    }
+
+    .receipt-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .identity-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .monogram {
+      width: 46px;
+      height: 46px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .receipt-card.pass .monogram {
+      background: rgba(16, 185, 129, 0.18);
+      color: var(--accent-emerald);
+    }
+
+    .receipt-card.reject .monogram {
+      background: rgba(239, 68, 68, 0.18);
+      color: var(--accent-crimson);
+    }
+
+    .receipt-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--accent-sky);
+    }
+
+    .receipt-card.pass .receipt-title { color: var(--accent-emerald); }
+    .receipt-card.warn .receipt-title { color: var(--accent-amber); }
+    .receipt-card.reject .receipt-title { color: var(--accent-crimson); }
+
+    .receipt-user {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    .receipt-explain {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      max-width: 68ch;
+    }
+
+    .receipt-meta {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 680px) {
+      .receipt-meta {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .meta-cell {
+      background: var(--bg-panel);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .meta-k {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+    }
+
+    .meta-v {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    /* 4-Layer Structured Security Gate Matrix */
+    .gate-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 680px) {
+      .gate-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .gate-chip {
+      background: var(--bg-panel);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .gate-name {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .gate-state {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .gate-chip.ok .gate-state { color: var(--accent-emerald); }
+    .gate-chip.adapt .gate-state { color: var(--accent-amber); }
+    .gate-chip.fail .gate-state { color: var(--accent-crimson); }
+
+    .receipt-actions {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .receipt-actions.visible {
+      display: flex;
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(56, 189, 248, 0.25);
+      border-top-color: var(--accent-sky);
+      border-radius: 50%;
+      display: none;
+      flex-shrink: 0;
+      animation: spin 0.75s linear infinite;
+    }
+
+    .spinner.active {
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Right Column Control Flow */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .step-chip {
+      background: var(--bg-well);
+      color: var(--text-muted);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .step-chip.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-sky);
+    }
+
+    .step-chip.done {
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--accent-emerald);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .secret-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 12px;
+      background: var(--bg-well);
+      color: var(--text-primary);
+      border: none;
+      border-radius: 8px;
+      font-family: var(--font-sans);
+      font-size: 0.94rem;
+    }
+
+    .consent-box {
+      background: var(--bg-well);
+      border-radius: 8px;
+      padding: 11px 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      min-height: 44px;
+    }
+
+    .consent-box input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      min-width: 22px;
+      min-height: 22px;
+      margin: 2px 0 0;
+      cursor: pointer;
+      accent-color: var(--accent-emerald);
+    }
+
+    .consent-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 0.84rem;
+    }
+
+    .consent-sub {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+    }
+
+    .btn-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button {
+      min-height: 46px;
+      min-width: 44px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 8px;
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s ease-out, opacity 0.12s ease-out;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent-emerald);
+      color: #032217;
+    }
+
+    .btn-danger {
+      width: 100%;
+      background: var(--accent-crimson);
+      color: #fff5f5;
+    }
+
+    .btn-secondary {
+      background: var(--bg-well);
+      color: var(--text-primary);
+    }
+
+    .btn-compact {
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      padding: 0 12px;
+      font-size: 0.82rem;
+    }
+
+    .btn-ghost {
+      width: 100%;
+      background: transparent;
+      color: var(--accent-amber);
+    }
+
+    input:focus-visible,
+    select:focus-visible,
+    button:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent-sky);
+      outline-offset: 2px;
+    }
+
+    /* Collapsible Drawers & Engineer Policy Sandbox */
+    details {
+      background: var(--bg-panel);
+      border-radius: 12px;
+      padding: 6px 18px;
+      box-shadow: inset 0 0 0 1px var(--line-hairline);
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .drawer-body {
+      padding: 8px 0 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .policy-bar {
+      background: var(--bg-well);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .policy-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .toggle-pill {
+      min-height: 44px;
+      padding: 0 10px;
+      border-radius: 8px;
+      background: var(--bg-panel);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .toggle-pill input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent-emerald);
+      cursor: pointer;
+    }
+
+    .policy-select {
+      width: auto;
+      min-width: 210px;
+      background: var(--bg-panel);
+    }
+
+    .signal-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sig-chip {
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--bg-well);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .sig-chip.ok { color: var(--accent-emerald); }
+    .sig-chip.warn { color: var(--accent-amber); }
+    .sig-chip.fail { color: var(--accent-crimson); }
+
+    .raw-json {
+      margin: 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--bg-canvas);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      overflow-x: auto;
+      max-height: 240px;
+    }
+
+    .privacy-note {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      max-width: 75ch;
+      padding-bottom: 10px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      button,
+      .diffuser-zone,
+      .camera-idle,
+      .mic-fill,
+      .spinner,
+      .skip-link {
+        transition: none;
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <main id="main-content">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <h1>VeriFace-Shield</h1>
+        <p class="subtitle">Zero-Trust 1:1 Identity Verification, Optical PAD &amp; Anti-Injection Engine</p>
+      </div>
+      <div class="topbar-actions">
+        <span id="enrollPill" class="status-pill">
+          <span class="dot"></span>
+          <span id="enrollPillText">Template: Unchecked</span>
+        </span>
+        <span id="assuranceBadge" class="status-pill">
+          <span class="dot"></span>
+          <span id="assuranceText">Assurance: Idle</span>
+        </span>
+        <button id="themeToggleBtn" type="button" class="btn-secondary" aria-label="Toggle Studio Light Fill">
+          Studio Light Fill
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="card" aria-label="Optical Verification Scanner and Identity Receipt">
+        <div id="scannerChassis" class="scanner-chassis">
+          <div id="flashLeft" class="diffuser-zone" aria-hidden="true"></div>
+          <div id="viewportWrap" class="viewport-wrap">
+            <video id="cameraFeed" autoplay playsinline muted></video>
+            <canvas id="hudCanvas" aria-hidden="true"></canvas>
+            <div id="cameraPlaceholder" class="camera-idle">
+              <strong>Optical Scanner Standby</strong>
+              <span>Select your camera on the right, then click Preview Camera or Enroll Face.</span>
+            </div>
+            <div class="viewport-hud">
+              <span id="cameraSpecTag" class="hud-pill">CAM OFFLINE</span>
+              <span id="streamStateTag" class="hud-pill">STANDBY</span>
+            </div>
+          </div>
+          <div id="flashRight" class="diffuser-zone" aria-hidden="true"></div>
+        </div>
+
+        <div class="preflight-strip" aria-label="Pre-flight camera and microphone readiness">
+          <div class="preflight-item">
+            <span class="preflight-label">Ambient Exposure</span>
+            <div class="preflight-val">
+              <span id="preflightLight">Offline</span>
+              <span id="preflightLuma" class="mono">--</span>
+            </div>
+          </div>
+          <div class="preflight-item">
+            <span class="preflight-label">Stream Transport</span>
+            <div class="preflight-val">
+              <span id="preflightStream" class="mono">No Stream</span>
+            </div>
+          </div>
+          <div class="preflight-item">
+            <span class="preflight-label">16 kHz Audio Input</span>
+            <div class="preflight-val">
+              <span id="preflightMic">Inactive</span>
+              <span class="mic-meter" aria-hidden="true"><span id="micFill" class="mic-fill"></span></span>
+            </div>
+          </div>
+        </div>
+
+        <div id="receiptCard" class="receipt-card" role="status" aria-live="polite">
+          <div class="receipt-top">
+            <div class="identity-row">
+              <div id="userMonogram" class="monogram">--</div>
+              <div>
+                <div class="receipt-title">
+                  <span id="loadingSpinner" class="spinner" aria-hidden="true"></span>
+                  <span id="statusTitle">Ready for 1:1 Verification</span>
+                </div>
+                <div id="receiptUserLine" class="receipt-user">Claimed User ID: None</div>
+              </div>
+            </div>
+            <div id="receiptActions" class="receipt-actions">
+              <button id="verifyAgainBtn" type="button" class="btn-compact">Verify Again</button>
+              <button id="switchUserBtn" type="button" class="btn-compact">Switch User</button>
+              <button id="copyJsonBtn" type="button" class="btn-compact">Copy Verdict JSON</button>
+            </div>
+          </div>
+
+          <p id="statusExplain" class="receipt-explain">
+            Complete Step 1 credentials &amp; consent, enroll your reference face keyframe once, then start live verification.
+          </p>
+
+          <div class="receipt-meta">
+            <div class="meta-cell">
+              <div class="meta-k">Assurance Tier</div>
+              <div id="metaAssurance" class="meta-v">--</div>
+            </div>
+            <div class="meta-cell">
+              <div class="meta-k">2-Factor IoM Match</div>
+              <div id="metaIom" class="meta-v">--</div>
+            </div>
+            <div class="meta-cell">
+              <div class="meta-k">Range &amp; Latency</div>
+              <div id="metaRangeLat" class="meta-v">--</div>
+            </div>
+            <div class="meta-cell">
+              <div class="meta-k">Audit Timestamp</div>
+              <div id="metaStamp" class="meta-v">--</div>
+            </div>
+          </div>
+
+          <div class="gate-grid" aria-label="Four-layer security verification gates">
+            <div id="gateIdentity" class="gate-chip">
+              <span class="gate-name">1:1 Identity</span>
+              <span id="gateIdentityVal" class="gate-state">Awaiting</span>
+            </div>
+            <div id="gateLiveness" class="gate-chip">
+              <span class="gate-name">Physical PAD</span>
+              <span id="gateLivenessVal" class="gate-state">Awaiting</span>
+            </div>
+            <div id="gateIad" class="gate-chip">
+              <span class="gate-name">Anti-Injection</span>
+              <span id="gateIadVal" class="gate-state">Awaiting</span>
+            </div>
+            <div id="gateAv" class="gate-chip">
+              <span class="gate-name">A/V Lip-Sync</span>
+              <span id="gateAvVal" class="gate-state">Awaiting</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="1:1 Enrollment and Verification Controls">
+        <h2>Verification Session Setup</h2>
+
+        <div class="stepper" aria-label="Session steps">
+          <div id="step1Chip" class="step-chip active">1. Credentials</div>
+          <div id="step2Chip" class="step-chip">2. Enroll</div>
+          <div id="step3Chip" class="step-chip">3. Live Check</div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="userIdInput">Claimed User ID (1:1)</label>
+          <input id="userIdInput" type="text" autocomplete="username" placeholder="e.g. sac4" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="pinSecretInput">2nd-Factor Secret / Fallback PIN</label>
+          <div class="secret-row">
+            <input
+              id="pinSecretInput"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Secret or 4+ digit PIN"
+            />
+            <button id="toggleSecretBtn" type="button" class="btn-secondary" aria-label="Show or hide secret">
+              Show
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="cameraSelect">Optical Camera Source</label>
+          <select id="cameraSelect">
+            <option value="">Default System Camera</option>
+          </select>
+        </div>
+
+        <label class="consent-box" for="consentToggle">
+          <input type="checkbox" id="consentToggle" />
+          <span class="consent-copy">
+            <strong>I consent to 1:1 biometric verification (GDPR Art. 9 / BIPA)</strong>
+            <span class="consent-sub">Zero raw images persisted to disk. Stores only revocable 2-factor URP-IoM rank templates.</span>
+          </span>
+        </label>
+
+        <div class="btn-pair">
+          <button id="previewBtn" type="button" class="btn-secondary">Preview Camera</button>
+          <button id="enrollBtn" type="button" class="btn-secondary">Enroll Face</button>
+        </div>
+
+        <button id="primaryVerifyBtn" type="button" class="btn-primary">
+          Start Live Verification
+        </button>
+
+        <button id="fallbackBtn" type="button" class="btn-ghost">
+          Decline Camera — Verify With PIN Fallback
+        </button>
+      </section>
+    </div>
+
+    <details id="forensicDrawer">
+      <summary>Engineer Forensic Console &amp; Live Defense Policy</summary>
+      <div class="drawer-body">
+        <div class="policy-bar">
+          <div class="policy-toggles">
+            <label class="toggle-pill" for="modIdentity">
+              <input id="modIdentity" type="checkbox" checked />
+              1:1 Identity
+            </label>
+            <label class="toggle-pill" for="modIad">
+              <input id="modIad" type="checkbox" checked />
+              Injection Shield
+            </label>
+            <label class="toggle-pill" for="modLiveness">
+              <input id="modLiveness" type="checkbox" checked />
+              Physical PAD
+            </label>
+            <label class="toggle-pill" for="modAvSync">
+              <input id="modAvSync" type="checkbox" checked />
+              A/V Lip-Sync
+            </label>
+            <select id="modAssurance" class="policy-select" aria-label="Minimum required assurance level">
+              <option value="MEDIUM_PASSIVE_PAD">Min Policy: Medium (Passive PAD)</option>
+              <option value="HIGH_ACTIVE_OPTICAL">Min Policy: High (Active Optical)</option>
+              <option value="LOW_RECOGNITION_ONLY">Min Policy: Low (Recognition Only)</option>
+            </select>
+          </div>
+          <button id="applyPolicyBtn" type="button" class="btn-secondary">Apply Live Policy</button>
+        </div>
+
+        <div>
+          <h3>Structured Security Signals</h3>
+          <div id="signalChips" class="signal-chips" style="margin-top: 8px;">
+            <span class="sig-chip">No frame evaluated yet</span>
+          </div>
+        </div>
+
+        <details>
+          <summary>Inspect Raw FrameVerdict JSON</summary>
+          <pre id="rawVerdictPre" class="raw-json">{}</pre>
+        </details>
+      </div>
+    </details>
+
+    <details>
+      <summary>Privacy Architecture &amp; EU AI Act 1:1 Governance</summary>
+      <p class="privacy-note">
+        VeriFace-Shield operates strictly as a 1:1 identity verification shield (1:N biometric search is
+        hard-locked off in schema and policy). Ephemeral camera frames remain in volatile RAM (&lt;3 s),
+        embeddings are transformed via two-factor HKDF + Orthogonal URP-IoM rank hashing, physical
+        presence follows ISO/IEC 30107-3 PAD, and pipeline integrity follows CEN/TS 18099 IAD.
+      </p>
+    </details>
+  </main>
+
+  <script>
+    const SIGNAL_CATALOG = {
+      IDENTITY_VERIFIED: { label: "1:1 Template Confirmed", tone: "ok" },
+      USER_NOT_ENROLLED: { label: "User Not Enrolled", tone: "fail", help: "No enrolled face template exists for this User ID. Click Enroll Face first." },
+      IDENTITY_MISMATCH: { label: "1:1 Identity Mismatch", tone: "fail", help: "Live face or 2nd-factor secret did not match the enrolled URP-IoM template." },
+      SKIPPED_BLURRY_KEYFRAME: { label: "Soft / Blurry Keyframe", tone: "warn", help: "Frame lacked sharp focus; hold steady facing front lighting." },
+      IAD_PIPELINE_CLEAN: { label: "Sensor Pipeline Clean", tone: "ok" },
+      IAD_MISSING_HARDWARE_CAPABILITIES: { label: "UVC Exposure Metadata Omitted", tone: "ok" },
+      IAD_LOSSLESS_PATCH_ABSENT: { label: "Patch Awaiting Keyframe", tone: "ok" },
+      IAD_DHASH_LOOPBACK_REPLAY: { label: "Frozen / Replay Stream Blocked", tone: "fail", help: "Repeated identical frames detected. Move slightly or unpause your camera." },
+      IAD_VIRTUAL_CAM_DRIVER: { label: "Virtual Camera Blocked", tone: "fail", help: "Virtual camera driver detected. Select a physical hardware or USB camera." },
+      IAD_AUTOMATED_WEBDRIVER: { label: "Automated Browser Blocked", tone: "fail", help: "Headless automation browser signature rejected." },
+      IAD_DCT_SMOOTHING_ANOMALY: { label: "Synthetic Smoothing Blocked", tone: "fail", help: "Patch lacked natural sensor micro-texture (synthetic render or heavy transcode)." },
+      IAD_NONCE_INVALID_OR_EXPIRED: { label: "Session Nonce Expired", tone: "fail", help: "45-second challenge nonce expired. Click Start Live Verification again." },
+      WS_NONCE_INVALID_OR_EXPIRED: { label: "WebSocket Nonce Expired", tone: "fail", help: "Session token expired. Start a fresh verification check." },
+      SPATIAL_FLASHMARK_PASS: { label: "Optical Flashmark Verified", tone: "ok" },
+      ACTIVE_FLASHMARK_PENDING: { label: "Optical Burst Pending", tone: "warn", help: "Collecting optical reflections — look straight toward the screen." },
+      FLASHMARK_INSUFFICIENT_SAMPLES: { label: "Collecting Optical Burst", tone: "warn", help: "Sampling split-bezel reflections — hold steady for ~1 second." },
+      FLASHMARK_AMBIENT_FALLBACK_MEDIUM: { label: "Daylight Adapted -> Passive PAD", tone: "ok" },
+      FLASHMARK_DISABLED_CONTEXT: { label: "Passive PAD Routing Active", tone: "ok" },
+      FLASHMARK_CORRELATION_LOW: { label: "Faint Screen Reflection", tone: "warn", help: "Ambient room light overpowered screen reflection; move ~0.5 m from display." },
+      FLASHMARK_SPATIAL_FLAT: { label: "Uniform Planar Reflection", tone: "fail", help: "Reflection lacked 3D cheek asymmetry; reduce bright light behind you." },
+      PARALLAX_3D_PASS: { label: "3D Nose Parallax Verified", tone: "ok" },
+      PARALLAX_INSUFFICIENT_MESH_FRAMES: { label: "Sampling 3D Face Mesh", tone: "warn", help: "Accumulating 468-point 3D facial geometry frames — hold steady." },
+      PARALLAX_STATIC_POSE: { label: "Neutral Head Pose", tone: "ok" },
+      PLANAR_PARALLAX_REJECT: { label: "Flat 2D Screen/Photo Blocked", tone: "fail", help: "Perspective motion matched a flat 2D plane instead of a 3D human face." },
+      LIVENESS_SCORE_BELOW_THRESHOLD: { label: "Liveness Below Threshold", tone: "fail", help: "Physical liveness confidence was too low. Improve front lighting on your face." },
+      LIVENESS_WARN_TOO_FAR: { label: "Out of Liveness Range", tone: "warn", help: "Move within 0.4 m – 1.8 m of the camera so liveness can verify." },
+      ASSURANCE_BELOW_POLICY: { label: "Below Required Assurance Policy", tone: "warn", help: "Current lighting/range only supports Medium assurance while High optical policy is set." },
+      SOLAR_GLARE_PASSIVE_ROUTING: { label: "Bright Glare -> Passive Mode", tone: "ok" },
+      MID_RANGE_PASSIVE_ROUTING: { label: "Mid-Range -> Passive Mode", tone: "ok" },
+      WARN_TOO_FAR: { label: "Subject Too Far (>2.2 m)", tone: "warn", help: "Move closer to the camera (~0.5 m) for liveness verification." },
+      NO_FACE_ROI: { label: "No Face in Viewfinder", tone: "warn", help: "Center your face inside the viewfinder with even front lighting." },
+      NO_FACE_DETECTED: { label: "No Face Detected", tone: "warn", help: "Center your face clearly inside the camera frame." },
+      AV_SYNC_PASS: { label: "Speech & Lip Motion Synced", tone: "ok" },
+      AV_SILENT_NO_SPEECH: { label: "Quiet Room (No Speech)", tone: "ok" },
+      AV_INSUFFICIENT_WINDOW: { label: "Buffering Audio Window", tone: "ok" },
+      AV_INSUFFICIENT_AUDIO: { label: "Buffering 16 kHz Audio", tone: "ok" },
+      AV_STATIC_MOUTH_SPOOF: { label: "Voice Over Static Lips Blocked", tone: "fail", help: "Speech formants detected while lips stayed closed." },
+      AV_LOW_CORRELATION: { label: "Audio/Lip Mismatch Blocked", tone: "fail", help: "Speech envelope did not match inner-lip movement." },
+      AV_DESYNC_EXCEEDED: { label: "Audio/Video Lag > 120 ms", tone: "fail", help: "Audio stream lagged behind lip movement (synthetic dubbing anomaly)." },
+      FALLBACK_PIN_PASS: { label: "PBKDF2 PIN Fallback Verified", tone: "ok" },
+      FALLBACK_PIN_REJECT: { label: "Invalid Fallback PIN", tone: "fail", help: "Fallback PIN is unregistered or incorrect for this User ID." }
+    };
+
+    const ASSURANCE_NAMES = {
+      HIGH_ACTIVE_OPTICAL: "High (Active Optical)",
+      MEDIUM_PASSIVE_PAD: "Medium (Passive PAD)",
+      LOW_RECOGNITION_ONLY: "Low (Recognition Only)",
+      FALLBACK_AUTHENTICATED: "Fallback PIN Auth",
+      NONE: "None"
+    };
+
+    const videoEl = document.getElementById("cameraFeed");
+    const hudCanvas = document.getElementById("hudCanvas");
+    const viewportWrapEl = document.getElementById("viewportWrap");
+    const placeholderEl = document.getElementById("cameraPlaceholder");
+    const chassisEl = document.getElementById("scannerChassis");
+    const flashLeftEl = document.getElementById("flashLeft");
+    const flashRightEl = document.getElementById("flashRight");
+    const cameraSpecTagEl = document.getElementById("cameraSpecTag");
+    const streamStateTagEl = document.getElementById("streamStateTag");
+
+    const preflightLightEl = document.getElementById("preflightLight");
+    const preflightLumaEl = document.getElementById("preflightLuma");
+    const preflightStreamEl = document.getElementById("preflightStream");
+    const preflightMicEl = document.getElementById("preflightMic");
+    const micFillEl = document.getElementById("micFill");
+
+    const receiptCardEl = document.getElementById("receiptCard");
+    const userMonogramEl = document.getElementById("userMonogram");
+    const spinnerEl = document.getElementById("loadingSpinner");
+    const statusTitleEl = document.getElementById("statusTitle");
+    const receiptUserLineEl = document.getElementById("receiptUserLine");
+    const statusExplainEl = document.getElementById("statusExplain");
+    const receiptActionsEl = document.getElementById("receiptActions");
+
+    const metaAssuranceEl = document.getElementById("metaAssurance");
+    const metaIomEl = document.getElementById("metaIom");
+    const metaRangeLatEl = document.getElementById("metaRangeLat");
+    const metaStampEl = document.getElementById("metaStamp");
+
+    const gateIdentityEl = document.getElementById("gateIdentity");
+    const gateIdentityValEl = document.getElementById("gateIdentityVal");
+    const gateLivenessEl = document.getElementById("gateLiveness");
+    const gateLivenessValEl = document.getElementById("gateLivenessVal");
+    const gateIadEl = document.getElementById("gateIad");
+    const gateIadValEl = document.getElementById("gateIadVal");
+    const gateAvEl = document.getElementById("gateAv");
+    const gateAvValEl = document.getElementById("gateAvVal");
+
+    const enrollPillEl = document.getElementById("enrollPill");
+    const enrollPillTextEl = document.getElementById("enrollPillText");
+    const badgeEl = document.getElementById("assuranceBadge");
+    const assuranceTextEl = document.getElementById("assuranceText");
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+
+    const step1Chip = document.getElementById("step1Chip");
+    const step2Chip = document.getElementById("step2Chip");
+    const step3Chip = document.getElementById("step3Chip");
+
+    const userIdEl = document.getElementById("userIdInput");
+    const secretEl = document.getElementById("pinSecretInput");
+    const toggleSecretBtn = document.getElementById("toggleSecretBtn");
+    const cameraSelectEl = document.getElementById("cameraSelect");
+    const consentEl = document.getElementById("consentToggle");
+    const previewBtn = document.getElementById("previewBtn");
+    const enrollBtn = document.getElementById("enrollBtn");
+    const primaryVerifyBtn = document.getElementById("primaryVerifyBtn");
+    const fallbackBtn = document.getElementById("fallbackBtn");
+    const verifyAgainBtn = document.getElementById("verifyAgainBtn");
+    const switchUserBtn = document.getElementById("switchUserBtn");
+    const copyJsonBtn = document.getElementById("copyJsonBtn");
+
+    const modIdentityEl = document.getElementById("modIdentity");
+    const modIadEl = document.getElementById("modIad");
+    const modLivenessEl = document.getElementById("modLiveness");
+    const modAvSyncEl = document.getElementById("modAvSync");
+    const modAssuranceEl = document.getElementById("modAssurance");
+    const applyPolicyBtn = document.getElementById("applyPolicyBtn");
+    const signalChipsEl = document.getElementById("signalChips");
+    const rawVerdictPreEl = document.getElementById("rawVerdictPre");
+
+    let activeNonce = null;
+    let isEnrolled = false;
+    let activeStream = null;
+    let audioCtx = null;
+    let ws = null;
+    let isStreaming = false;
+    let inFlight = false;
+    let nextTickId = null;
+    let preflightTimerId = null;
+    let hudRafId = null;
+    let frameCounter = 0;
+    let lastVideoTime = -1;
+    let lastReplyMs = 0;
+    let smoothedFps = 0;
+    let liveMicRms = 0;
+    let pcmChunks = [];
+    let lastVerdict = null;
+    let activePolicy = {
+      identity: true,
+      injection_shield: true,
+      adaptive_liveness: true,
+      av_sync: true,
+      min_required_assurance: "MEDIUM_PASSIVE_PAD"
+    };
+
+    // Smoothly interpolated normalized HUD reticle [x, y, w, h] in mirrored display coordinates.
+    let targetBox = null;
+    let smoothBox = null;
+    let reticleTone = "idle";
+    let reticleLabel = "";
+
+    function computeMonogram(uid) {
+      const clean = (uid || "").trim();
+      if (!clean) return "--";
+      const parts = clean.split(/[\s._-]+/).filter(Boolean);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return clean.slice(0, 2).toUpperCase();
+    }
+
+    function setReceiptBanner(title, explain, tone = "info", loading = false, userLine = null) {
+      statusTitleEl.textContent = title;
+      statusExplainEl.textContent = explain;
+      receiptCardEl.className = "receipt-card" + (tone === "info" ? "" : " " + tone);
+      spinnerEl.classList.toggle("active", loading);
+      const claimed = userIdEl.value.trim();
+      userMonogramEl.textContent = computeMonogram(claimed);
+      if (userLine !== null) {
+        receiptUserLineEl.textContent = userLine;
+      } else {
+        receiptUserLineEl.textContent = claimed
+          ? "Claimed User ID: " + claimed
+          : "Claimed User ID: None";
+      }
+    }
+
+    function updateStepper() {
+      const uid = userIdEl.value.trim();
+      const setupReady = Boolean(uid && secretEl.value && consentEl.checked);
+      step1Chip.className = "step-chip " + (setupReady ? "done" : "active");
+      step2Chip.className = "step-chip " + (isEnrolled ? "done" : (setupReady ? "active" : ""));
+      step3Chip.className = "step-chip " + ((isStreaming || (lastVerdict && lastVerdict.status === "PASS")) ? "done" : (isEnrolled ? "active" : ""));
+
+      enrollPillTextEl.textContent = isEnrolled
+        ? ("Enrolled: " + (uid || "Yes"))
+        : "Template: Not enrolled";
+      enrollPillEl.className = "status-pill " + (isEnrolled ? "pass" : "");
+      userMonogramEl.textContent = computeMonogram(uid);
+    }
+
+    function pickActionableHelp(codes) {
+      for (const code of codes) {
+        const entry = SIGNAL_CATALOG[code];
+        if (entry && entry.tone === "fail" && entry.help) return entry.help;
+      }
+      for (const code of codes) {
+        const entry = SIGNAL_CATALOG[code];
+        if (entry && entry.tone === "warn" && entry.help) return entry.help;
+      }
+      return "";
+    }
+
+    function setGateState(el, valEl, text, tone) {
+      valEl.textContent = text;
+      el.className = "gate-chip" + (tone ? " " + tone : "");
+    }
+
+    function renderSignalChips(codes) {
+      signalChipsEl.replaceChildren();
+      if (!codes || codes.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "sig-chip";
+        empty.textContent = "Clean frame";
+        signalChipsEl.appendChild(empty);
+        return;
+      }
+      codes.forEach((code) => {
+        const meta = SIGNAL_CATALOG[code] || { label: code, tone: "" };
+        const chip = document.createElement("span");
+        chip.className = "sig-chip" + (meta.tone ? " " + meta.tone : "");
+        chip.textContent = meta.label;
+        chip.title = code;
+        signalChipsEl.appendChild(chip);
+      });
+    }
+
+    function updateFourLayerGates(verdict) {
+      const codes = new Set(verdict.reason_codes || []);
+      const hasIdScore = verdict.identity_score !== null && verdict.identity_score !== undefined;
+      const idOk = Boolean(verdict.verified_user_id) || codes.has("IDENTITY_VERIFIED") || (hasIdScore && verdict.identity_score >= 0.28);
+
+      if (!activePolicy.identity && !codes.has("FALLBACK_PIN_PASS") && !codes.has("FALLBACK_PIN_REJECT")) {
+        setGateState(gateIdentityEl, gateIdentityValEl, "Disabled", "adapt");
+      } else if (codes.has("FALLBACK_PIN_PASS")) {
+        setGateState(gateIdentityEl, gateIdentityValEl, "PIN Verified", "ok");
+      } else if (codes.has("USER_NOT_ENROLLED")) {
+        setGateState(gateIdentityEl, gateIdentityValEl, "Not Enrolled", "fail");
+      } else if (verdict.status === "REJECT_IDENTITY" || codes.has("IDENTITY_MISMATCH") || codes.has("FALLBACK_PIN_REJECT")) {
+        setGateState(gateIdentityEl, gateIdentityValEl, "Mismatch", "fail");
+      } else if (idOk) {
+        setGateState(gateIdentityEl, gateIdentityValEl, "Matched", "ok");
+      } else {
+        setGateState(gateIdentityEl, gateIdentityValEl, "Scanning", "adapt");
+      }
+
+      if (!activePolicy.injection_shield) {
+        setGateState(gateIadEl, gateIadValEl, "Disabled", "adapt");
+      } else if (
+        verdict.status === "REJECT_IAD" &&
+        !codes.has("AV_STATIC_MOUTH_SPOOF") &&
+        !codes.has("AV_LOW_CORRELATION") &&
+        !codes.has("AV_DESYNC_EXCEEDED")
+      ) {
+        setGateState(gateIadEl, gateIadValEl, "Blocked", "fail");
+      } else if (verdict.iad_score !== null || codes.has("FALLBACK_PIN_PASS")) {
+        setGateState(gateIadEl, gateIadValEl, "Clean", "ok");
+      } else {
+        setGateState(gateIadEl, gateIadValEl, "Standby", "");
+      }
+
+      if (!activePolicy.adaptive_liveness) {
+        setGateState(gateLivenessEl, gateLivenessValEl, "Disabled", "adapt");
+      } else if (verdict.status === "REJECT_SPOOF") {
+        setGateState(gateLivenessEl, gateLivenessValEl, "Spoof Blocked", "fail");
+      } else if (verdict.status === "STEP_UP_REQUIRED") {
+        setGateState(gateLivenessEl, gateLivenessValEl, "Collecting", "adapt");
+      } else if (verdict.status === "PASS") {
+        const mode = verdict.assurance_level === "HIGH_ACTIVE_OPTICAL" ? "Active Optical" : "Passive PAD";
+        setGateState(gateLivenessEl, gateLivenessValEl, mode, "ok");
+      } else {
+        setGateState(gateLivenessEl, gateLivenessValEl, "Standby", "");
+      }
+
+      if (!activePolicy.av_sync) {
+        setGateState(gateAvEl, gateAvValEl, "Disabled", "adapt");
+      } else if (
+        codes.has("AV_STATIC_MOUTH_SPOOF") ||
+        codes.has("AV_LOW_CORRELATION") ||
+        codes.has("AV_DESYNC_EXCEEDED")
+      ) {
+        setGateState(gateAvEl, gateAvValEl, "Desync Blocked", "fail");
+      } else if (codes.has("AV_SYNC_PASS")) {
+        setGateState(gateAvEl, gateAvValEl, "Lip-Synced", "ok");
+      } else if (verdict.status === "PASS" || codes.has("AV_SILENT_NO_SPEECH")) {
+        setGateState(gateAvEl, gateAvValEl, "Quiet / OK", "ok");
+      } else {
+        setGateState(gateAvEl, gateAvValEl, "Monitoring", "");
+      }
+    }
+
+    function drawHudLoop() {
+      const cw = viewportWrapEl.clientWidth;
+      const ch = viewportWrapEl.clientHeight;
+      if (cw > 0 && ch > 0) {
+        if (hudCanvas.width !== cw || hudCanvas.height !== ch) {
+          hudCanvas.width = cw;
+          hudCanvas.height = ch;
+        }
+        const ctx = hudCanvas.getContext("2d");
+        ctx.clearRect(0, 0, cw, ch);
+
+        if (activeStream) {
+          const fallbackBox = [0.30, 0.15, 0.40, 0.70];
+          const goal = targetBox || fallbackBox;
+          if (!smoothBox) {
+            smoothBox = goal.slice();
+          } else {
+            for (let i = 0; i < 4; i += 1) {
+              smoothBox[i] += (goal[i] - smoothBox[i]) * 0.28;
+            }
+          }
+
+          const bx = smoothBox[0] * cw;
+          const by = smoothBox[1] * ch;
+          const bw = smoothBox[2] * cw;
+          const bh = smoothBox[3] * ch;
+          const arm = Math.max(16, Math.min(bw, bh) * 0.16);
+
+          const strokeColor =
+            reticleTone === "pass" ? "#10b981" :
+            reticleTone === "reject" ? "#ef4444" :
+            reticleTone === "warn" ? "#f59e0b" :
+            targetBox ? "#38bdf8" : "rgba(243, 246, 250, 0.42)";
+
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = targetBox ? 2.5 : 1.75;
+          ctx.lineCap = "round";
+
+          // Four precision optical corner brackets
+          ctx.beginPath();
+          ctx.moveTo(bx, by + arm); ctx.lineTo(bx, by); ctx.lineTo(bx + arm, by);
+          ctx.moveTo(bx + bw - arm, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + arm);
+          ctx.moveTo(bx, by + bh - arm); ctx.lineTo(bx, by + bh); ctx.lineTo(bx + arm, by + bh);
+          ctx.moveTo(bx + bw - arm, by + bh); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(bx + bw, by + bh - arm);
+          ctx.stroke();
+
+          if (reticleLabel && targetBox) {
+            ctx.font = "700 11px JetBrains Mono, Consolas, monospace";
+            const padX = 7;
+            const tw = ctx.measureText(reticleLabel).width;
+            const tagY = Math.max(36, by - 8);
+            ctx.fillStyle = "rgba(9, 12, 16, 0.84)";
+            ctx.fillRect(bx, tagY - 16, tw + padX * 2, 20);
+            ctx.fillStyle = strokeColor;
+            ctx.fillText(reticleLabel, bx + padX, tagY - 2);
+          }
+        }
+      }
+      hudRafId = requestAnimationFrame(drawHudLoop);
+    }
+
+    function runPreflightSample() {
+      if (!activeStream || videoEl.readyState < 2 || videoEl.videoWidth === 0) return;
+      const sample = document.createElement("canvas");
+      sample.width = 64;
+      sample.height = 36;
+      const sctx = sample.getContext("2d");
+      sctx.drawImage(videoEl, 0, 0, 64, 36);
+      const data = sctx.getImageData(0, 0, 64, 36).data;
+      let lumaSum = 0;
+      let clipped = 0;
+      const totalPx = 64 * 36;
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        lumaSum += 0.299 * r + 0.587 * g + 0.114 * b;
+        if (r >= 250 || g >= 250 || b >= 250) clipped += 1;
+      }
+      const meanLuma = lumaSum / totalPx;
+      const clipRatio = clipped / totalPx;
+      preflightLumaEl.textContent = Math.round(meanLuma) + "/255";
+      if (meanLuma < 45) {
+        preflightLightEl.textContent = "Too Dim";
+      } else if (clipRatio >= 0.12) {
+        preflightLightEl.textContent = "Backlit Glare";
+      } else {
+        preflightLightEl.textContent = "Optimal";
+      }
+
+      const vw = videoEl.videoWidth;
+      const vh = videoEl.videoHeight;
+      preflightStreamEl.textContent = isStreaming && smoothedFps > 0
+        ? (vw + "x" + vh + " @ " + smoothedFps.toFixed(1) + "/s")
+        : (vw + "x" + vh + " Ready");
+
+      const hasAudio = activeStream.getAudioTracks().length > 0;
+      if (!hasAudio) {
+        preflightMicEl.textContent = "No Mic";
+        micFillEl.style.transform = "scaleX(0.04)";
+      } else {
+        const scaled = Math.min(1.0, Math.max(0.06, liveMicRms * 8.5));
+        micFillEl.style.transform = "scaleX(" + scaled.toFixed(2) + ")";
+        preflightMicEl.textContent = liveMicRms > 0.025 ? "Speech Active" : "Quiet OK";
+      }
+    }
+
+    function stopCameraStream() {
+      if (preflightTimerId !== null) {
+        clearInterval(preflightTimerId);
+        preflightTimerId = null;
+      }
+      if (activeStream) {
+        for (const track of activeStream.getTracks()) track.stop();
+        activeStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+      videoEl.srcObject = null;
+      targetBox = null;
+      smoothBox = null;
+      liveMicRms = 0;
+      placeholderEl.classList.remove("hidden");
+      cameraSpecTagEl.textContent = "CAM OFFLINE";
+      streamStateTagEl.textContent = "STANDBY";
+      streamStateTagEl.className = "hud-pill";
+      preflightLightEl.textContent = "Offline";
+      preflightLumaEl.textContent = "--";
+      preflightStreamEl.textContent = "No Stream";
+      preflightMicEl.textContent = "Inactive";
+      micFillEl.style.transform = "scaleX(0.04)";
+      previewBtn.textContent = "Preview Camera";
+    }
+
+    function stopVerification(updateMessage = true) {
+      isStreaming = false;
+      inFlight = false;
+      if (nextTickId !== null) {
+        clearTimeout(nextTickId);
+        nextTickId = null;
+      }
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+      if (reticleTone !== "pass" && reticleTone !== "reject") {
+        chassisEl.className = "scanner-chassis";
+        flashLeftEl.style.backgroundColor = "";
+        flashRightEl.style.backgroundColor = "";
+      }
+      streamStateTagEl.textContent = activeStream ? "READY" : "STANDBY";
+      streamStateTagEl.className = "hud-pill";
+      primaryVerifyBtn.textContent = "Start Live Verification";
+      primaryVerifyBtn.className = "btn-primary";
+      updateStepper();
+      if (updateMessage) {
+        chassisEl.className = "scanner-chassis";
+        flashLeftEl.style.backgroundColor = "";
+        flashRightEl.style.backgroundColor = "";
+        reticleTone = "idle";
+        setReceiptBanner(
+          "Verification Paused",
+          activeStream
+            ? "Camera remains open. Click Start Live Verification to run a fresh check."
+            : "Camera and verification stream stopped.",
+          "info",
+          false
+        );
+      }
+    }
+
+    function collectTrackTelemetry() {
+      const videoTrack = activeStream ? activeStream.getVideoTracks()[0] : null;
+      const caps = videoTrack && typeof videoTrack.getCapabilities === "function"
+        ? videoTrack.getCapabilities()
+        : {};
+      return {
+        device_label: videoTrack ? (videoTrack.label || "") : "",
+        has_exposure_capabilities: Boolean(caps.exposureMode || caps.exposureTime),
+        has_white_balance_capabilities: Boolean(caps.whiteBalanceMode),
+        webdriver_detected: Boolean(navigator.webdriver)
+      };
+    }
+
+    function captureFrameB64(mimeType, quality = 0.92, maxWidth = 960) {
+      const vw = videoEl.videoWidth || 1280;
+      const vh = videoEl.videoHeight || 720;
+      const scale = vw > maxWidth ? maxWidth / vw : 1.0;
+      const outW = Math.max(160, Math.round(vw * scale));
+      const outH = Math.max(120, Math.round(vh * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(videoEl, 0, 0, outW, outH);
+      return canvas.toDataURL(mimeType, quality).split(",")[1];
+    }
+
+    function captureLosslessCenterPatchPng() {
+      const vw = videoEl.videoWidth || 1280;
+      const vh = videoEl.videoHeight || 720;
+      const cropSize = Math.min(vw, vh, 240);
+      const sx = Math.max(0, Math.floor((vw - cropSize) / 2));
+      const sy = Math.max(0, Math.floor((vh - cropSize) / 2));
+      const canvas = document.createElement("canvas");
+      canvas.width = 112;
+      canvas.height = 112;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(videoEl, sx, sy, cropSize, cropSize, 0, 0, 112, 112);
+      return canvas.toDataURL("image/png").split(",")[1];
+    }
+
+    function drainRawPcm16kBase64() {
+      if (pcmChunks.length === 0) return null;
+      const totalLen = pcmChunks.reduce((acc, c) => acc + c.length, 0);
+      const merged = new Int16Array(totalLen);
+      let offset = 0;
+      for (const chunk of pcmChunks) {
+        merged.set(chunk, offset);
+        offset += chunk.length;
+      }
+      pcmChunks = [];
+      const bytes = new Uint8Array(merged.buffer);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 1) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+
+    function setupAudioDownsampler(stream) {
+      if (audioCtx || !stream.getAudioTracks().length) return;
+      const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCls) return;
+      audioCtx = new AudioContextCls();
+      const source = audioCtx.createMediaStreamSource(stream);
+      const proc = audioCtx.createScriptProcessor(2048, 1, 1);
+      const ratio = audioCtx.sampleRate / 16000;
+      proc.onaudioprocess = (evt) => {
+        const input = evt.inputBuffer.getChannelData(0);
+        let sq = 0;
+        for (let k = 0; k < input.length; k += 4) sq += input[k] * input[k];
+        liveMicRms = Math.sqrt(sq / (input.length / 4));
+
+        const outLen = Math.floor(input.length / ratio);
+        const pcm16 = new Int16Array(outLen);
+        for (let i = 0; i < outLen; i += 1) {
+          const sample = Math.max(-1, Math.min(1, input[Math.floor(i * ratio)]));
+          pcm16[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+        }
+        pcmChunks.push(pcm16);
+        if (pcmChunks.length > 20) pcmChunks.shift();
+      };
+      source.connect(proc);
+      proc.connect(audioCtx.destination);
+    }
+
+    async function refreshCameraDevices(selectedId = "") {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter((d) => d.kind === "videoinput");
+        const prev = selectedId || cameraSelectEl.value;
+        cameraSelectEl.replaceChildren();
+        const defOpt = document.createElement("option");
+        defOpt.value = "";
+        defOpt.textContent = cams.length ? "Default System Camera" : "No Camera Found";
+        cameraSelectEl.appendChild(defOpt);
+        cams.forEach((cam, idx) => {
+          const opt = document.createElement("option");
+          opt.value = cam.deviceId;
+          opt.textContent = cam.label || ("Camera " + (idx + 1));
+          cameraSelectEl.appendChild(opt);
+        });
+        if (prev) cameraSelectEl.value = prev;
+      } catch (_err) {
+        // Ignore enumerateDevices errors prior to permission grant.
+      }
+    }
+
+    async function waitForLitVideoFrame() {
+      const probe = document.createElement("canvas");
+      probe.width = 64;
+      probe.height = 36;
+      const pctx = probe.getContext("2d");
+      const deadline = performance.now() + 1400;
+      while (performance.now() < deadline) {
+        if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+          pctx.drawImage(videoEl, 0, 0, 64, 36);
+          const pixels = pctx.getImageData(0, 0, 64, 36).data;
+          let sum = 0;
+          for (let i = 0; i < pixels.length; i += 16) {
+            sum += pixels[i] + pixels[i + 1] + pixels[i + 2];
+          }
+          if (sum / ((pixels.length / 16) * 3) >= 8.0) return;
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
+
+    async function ensureCamera() {
+      if (activeStream) return true;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setReceiptBanner(
+          "Camera Access Unavailable",
+          "Open this interface over localhost or HTTPS so WebRTC camera capture is allowed.",
+          "reject",
+          false
+        );
+        return false;
+      }
+
+      const hdConstraints = {
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 30, min: 15 }
+      };
+      if (cameraSelectEl.value) {
+        hdConstraints.deviceId = { exact: cameraSelectEl.value };
+      } else {
+        hdConstraints.facingMode = "user";
+      }
+
+      setReceiptBanner("Initializing Optical Feed...", "Approve camera and microphone permissions if prompted.", "info", true);
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({ video: hdConstraints, audio: true });
+      } catch (_err) {
+        try {
+          activeStream = await navigator.mediaDevices.getUserMedia({ video: hdConstraints, audio: false });
+        } catch (err2) {
+          setReceiptBanner("Camera Permission Denied", "Unable to open camera: " + (err2.message || err2), "reject", false);
+          return false;
+        }
+      }
+
+      videoEl.srcObject = activeStream;
+      await new Promise((resolve) => {
+        if (videoEl.readyState >= 1) resolve();
+        else videoEl.onloadedmetadata = resolve;
+      });
+
+      const vw = videoEl.videoWidth || 1280;
+      const vh = videoEl.videoHeight || 720;
+      viewportWrapEl.style.aspectRatio = vw + " / " + vh;
+      placeholderEl.classList.add("hidden");
+      previewBtn.textContent = "Close Camera";
+      cameraSpecTagEl.textContent = vw + "x" + vh;
+      streamStateTagEl.textContent = "READY";
+
+      setupAudioDownsampler(activeStream);
+      const track = activeStream.getVideoTracks()[0];
+      const activeId = track && track.getSettings ? (track.getSettings().deviceId || "") : "";
+      await refreshCameraDevices(activeId);
+      await waitForLitVideoFrame();
+      runPreflightSample();
+      if (preflightTimerId === null) {
+        preflightTimerId = setInterval(runPreflightSample, 260);
+      }
+      return true;
+    }
+
+    async function ensureSession() {
+      const userId = userIdEl.value.trim();
+      if (!userId || !secretEl.value || !consentEl.checked) {
+        setReceiptBanner(
+          "Complete Step 1 First",
+          "Enter a Claimed User ID, 2nd-factor secret, and check the GDPR/BIPA consent box.",
+          "warn",
+          false
+        );
+        return null;
+      }
+      setReceiptBanner("Issuing Session Challenge...", "Binding 45-second cryptographic challenge nonce.", "info", true);
+      const res = await fetch("/v1/session/init", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: userId,
+          consent_granted: true,
+          camera_hfov_deg: 65.0
+        })
+      });
+      if (!res.ok) {
+        setReceiptBanner("Session Rejected", "Server refused session initialization.", "reject", false);
+        return null;
+      }
+      const data = await res.json();
+      activeNonce = data.session_nonce;
+      isEnrolled = Boolean(data.enrolled);
+      updateStepper();
+      return data;
+    }
+
+    function updateTelemetry(verdict) {
+      lastVerdict = verdict;
+      rawVerdictPreEl.textContent = JSON.stringify(verdict, null, 2);
+
+      const assuranceText = ASSURANCE_NAMES[verdict.assurance_level] || verdict.assurance_level;
+      assuranceTextEl.textContent = "Assurance: " + assuranceText;
+      badgeEl.className = "status-pill " + (
+        verdict.status === "PASS" ? "pass" :
+        verdict.status === "STEP_UP_REQUIRED" ? "warn" :
+        verdict.status.startsWith("REJECT") ? "reject" : ""
+      );
+
+      // Update live mirrored tracking box on HUD canvas
+      if (verdict.normalized_bbox && verdict.normalized_bbox.length === 4) {
+        const [nx, ny, nw, nh] = verdict.normalized_bbox;
+        const mirrorX = Math.max(0, Math.min(1 - nw, 1 - (nx + nw)));
+        targetBox = [mirrorX, ny, nw, nh];
+        const distPart = verdict.estimated_distance_m !== null && verdict.estimated_distance_m !== undefined
+          ? verdict.estimated_distance_m.toFixed(2) + "m"
+          : "";
+        reticleLabel = (verdict.status === "PASS" ? "VERIFIED " : "TRACKING ") + distPart;
+      } else if (verdict.status === "NO_FACE") {
+        targetBox = null;
+        reticleLabel = "";
+      }
+
+      const hasIdScore = verdict.identity_score !== null && verdict.identity_score !== undefined;
+      const idMatched = Boolean(verdict.verified_user_id) || (hasIdScore && verdict.identity_score >= 0.28);
+      metaAssuranceEl.textContent = assuranceText;
+      metaIomEl.textContent = hasIdScore
+        ? (verdict.identity_score.toFixed(2) + " / 0.28 min")
+        : (verdict.assurance_level === "FALLBACK_AUTHENTICATED" ? "PBKDF2 PIN" : "--");
+
+      const distStr = verdict.estimated_distance_m !== null && verdict.estimated_distance_m !== undefined
+        ? verdict.estimated_distance_m.toFixed(2) + "m"
+        : "--";
+      const latStr = verdict.latency_ms && verdict.latency_ms.fast_path_ms !== undefined
+        ? verdict.latency_ms.fast_path_ms.toFixed(1) + "ms"
+        : "--";
+      metaRangeLatEl.textContent = distStr + " | " + latStr;
+
+      const timeStr = new Date().toLocaleTimeString([], { hour12: false });
+      const nonceTag = activeNonce ? (" #" + activeNonce.slice(0, 6)) : "";
+      metaStampEl.textContent = timeStr + nonceTag;
+
+      updateFourLayerGates(verdict);
+      renderSignalChips(verdict.reason_codes || []);
+
+      const claimed = verdict.claimed_user_id || userIdEl.value.trim() || "Unknown";
+      const helpText = pickActionableHelp(verdict.reason_codes || []);
+
+      if (verdict.status === "PASS") {
+        const confirmedUser = verdict.verified_user_id || claimed;
+        reticleTone = "pass";
+        chassisEl.className = "scanner-chassis pass";
+        flashLeftEl.style.backgroundColor = "#10b981";
+        flashRightEl.style.backgroundColor = "#10b981";
+        receiptActionsEl.classList.add("visible");
+        userMonogramEl.textContent = computeMonogram(confirmedUser);
+        setReceiptBanner(
+          "1:1 Identity & Liveness Verified",
+          "Cryptographic 2-factor template and anti-spoofing gates passed at " + assuranceText + ".",
+          "pass",
+          false,
+          "VERIFIED USER ID: " + confirmedUser
+        );
+      } else if (verdict.status === "STEP_UP_REQUIRED") {
+        reticleTone = "warn";
+        receiptActionsEl.classList.remove("visible");
+        setReceiptBanner(
+          idMatched ? "Face Template Matched — Verifying Liveness..." : "Collecting Liveness Telemetry...",
+          helpText || "Hold steady facing the display for ~1 second while optical & 3D depth frames complete.",
+          "warn",
+          true,
+          "CLAIMED USER ID: " + claimed + (idMatched ? " (1:1 TEMPLATE MATCHED)" : " (SCANNING)")
+        );
+      } else if (verdict.status === "NO_FACE") {
+        reticleTone = "warn";
+        receiptActionsEl.classList.remove("visible");
+        setReceiptBanner(
+          "Align Face Inside Viewfinder",
+          helpText || "Center your face inside the corner brackets with clear front lighting.",
+          "warn",
+          isStreaming,
+          "CLAIMED USER ID: " + claimed + " — AWAITING FACE"
+        );
+      } else {
+        reticleTone = "reject";
+        chassisEl.className = "scanner-chassis reject";
+        flashLeftEl.style.backgroundColor = "#ef4444";
+        flashRightEl.style.backgroundColor = "#ef4444";
+        receiptActionsEl.classList.add("visible");
+        const gateBlocked =
+          verdict.status === "REJECT_IDENTITY" ? "1:1 Identity Gate" :
+          verdict.status === "REJECT_SPOOF" ? "Physical Liveness Gate" :
+          "Pipeline Anti-Injection Gate";
+        setReceiptBanner(
+          "Verification Blocked — " + gateBlocked,
+          helpText || ("Session failed " + verdict.status + ". Check credentials, lighting, and physical camera source."),
+          "reject",
+          false,
+          "CLAIMED USER ID: " + claimed + " — NOT VERIFIED"
+        );
+      }
+      updateStepper();
+    }
+
+    function scheduleNextFrame(session) {
+      if (!isStreaming) return;
+      nextTickId = setTimeout(() => sendSingleFrame(session), 110);
+    }
+
+    function sendSingleFrame(session) {
+      if (!isStreaming || !ws || ws.readyState !== WebSocket.OPEN) return;
+      if (inFlight || ws.bufferedAmount > 0 || videoEl.readyState < 2) {
+        scheduleNextFrame(session);
+        return;
+      }
+      if (videoEl.currentTime === lastVideoTime && frameCounter > 0) {
+        scheduleNextFrame(session);
+        return;
+      }
+      lastVideoTime = videoEl.currentTime;
+      frameCounter += 1;
+
+      const sectorIdx = frameCounter % session.spatial_sectors.length;
+      const sign = session.spatial_sectors[sectorIdx];
+      chassisEl.className = "scanner-chassis challenge";
+      // Image-left (LEFT_CHEEK_ANCHORS) faces screen-right in un-mirrored camera coordinates.
+      flashLeftEl.style.backgroundColor = sign > 0 ? "#f59e0b" : "#00e5ff";
+      flashRightEl.style.backgroundColor = sign > 0 ? "#00e5ff" : "#f59e0b";
+
+      const frameB64 = captureFrameB64("image/jpeg", 0.92, 960);
+      const patchB64 = captureLosslessCenterPatchPng();
+      const pcmB64 = drainRawPcm16kBase64();
+
+      inFlight = true;
+      ws.send(JSON.stringify({
+        user_id: userIdEl.value.trim(),
+        client_secret: secretEl.value,
+        frame_b64: frameB64,
+        lossless_png_112_b64: patchB64,
+        pcm_16khz_b64: pcmB64,
+        track_telemetry: collectTrackTelemetry(),
+        flash_sector_sign: sign
+      }));
+    }
+
+    async function syncServerPolicy() {
+      try {
+        const res = await fetch("/v1/modules");
+        if (!res.ok) return;
+        const cfg = await res.json();
+        activePolicy = cfg;
+        modIdentityEl.checked = Boolean(cfg.identity);
+        modIadEl.checked = Boolean(cfg.injection_shield);
+        modLivenessEl.checked = Boolean(cfg.adaptive_liveness);
+        modAvSyncEl.checked = Boolean(cfg.av_sync);
+        modAssuranceEl.value = cfg.min_required_assurance || "MEDIUM_PASSIVE_PAD";
+      } catch (_err) {
+        // Keep defaults if offline.
+      }
+    }
+
+    themeToggleBtn.addEventListener("click", () => {
+      const isLight = document.documentElement.getAttribute("data-theme") === "light";
+      if (isLight) {
+        document.documentElement.removeAttribute("data-theme");
+        themeToggleBtn.textContent = "Studio Light Fill";
+      } else {
+        document.documentElement.setAttribute("data-theme", "light");
+        themeToggleBtn.textContent = "Obsidian Dark Mode";
+      }
+    });
+
+    toggleSecretBtn.addEventListener("click", () => {
+      const showing = secretEl.type === "text";
+      secretEl.type = showing ? "password" : "text";
+      toggleSecretBtn.textContent = showing ? "Show" : "Hide";
+    });
+
+    [userIdEl, secretEl, consentEl].forEach((el) => {
+      el.addEventListener("input", () => {
+        if (el === userIdEl) {
+          isEnrolled = false;
+          lastVerdict = null;
+          receiptActionsEl.classList.remove("visible");
+          setReceiptBanner(
+            "Ready for 1:1 Verification",
+            "Enroll a face keyframe for '" + (userIdEl.value.trim() || "new user") + "' or start verification if already enrolled.",
+            "info",
+            false
+          );
+        }
+        updateStepper();
+      });
+      el.addEventListener("change", updateStepper);
+    });
+
+    previewBtn.addEventListener("click", async () => {
+      if (activeStream) {
+        stopVerification(false);
+        stopCameraStream();
+        setReceiptBanner("Camera Closed", "Click Preview Camera anytime to check lighting and framing.", "info", false);
+        return;
+      }
+      const ok = await ensureCamera();
+      if (ok) {
+        setReceiptBanner(
+          "Optical Feed Active",
+          "Verify Ambient Exposure reads Optimal, then click Enroll Face.",
+          "info",
+          false
+        );
+      }
+    });
+
+    cameraSelectEl.addEventListener("change", async () => {
+      if (!activeStream) return;
+      stopVerification(false);
+      stopCameraStream();
+      await ensureCamera();
+    });
+
+    enrollBtn.addEventListener("click", async () => {
+      stopVerification(false);
+      receiptActionsEl.classList.remove("visible");
+      chassisEl.className = "scanner-chassis";
+      enrollBtn.disabled = true;
+      try {
+        const session = await ensureSession();
+        if (!session) return;
+        if (!(await ensureCamera())) return;
+
+        let lastErrDetail = "";
+        let enrolledOk = false;
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+          setReceiptBanner(
+            "Capturing Reference Keyframe (" + attempt + "/3)...",
+            "Look directly at the camera lens and hold steady.",
+            "info",
+            true
+          );
+          const frameB64 = captureFrameB64("image/jpeg", 0.95, 960);
+          const res = await fetch("/v1/enroll", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              session_nonce: session.session_nonce,
+              user_id: userIdEl.value.trim(),
+              client_secret: secretEl.value,
+              consent_granted: true,
+              frame_b64: frameB64
+            })
+          });
+          if (res.ok) {
+            enrolledOk = true;
+            break;
+          }
+          const err = await res.json().catch(() => ({}));
+          lastErrDetail = err.detail || "";
+          await new Promise((r) => setTimeout(r, 180));
+        }
+
+        const uid = userIdEl.value.trim();
+        if (enrolledOk) {
+          isEnrolled = true;
+          reticleTone = "pass";
+          updateStepper();
+          setReceiptBanner(
+            "Reference Template Enrolled",
+            "2-factor URP-IoM hash bound to '" + uid + "'. Click Start Live Verification to test 1:1 matching.",
+            "pass",
+            false,
+            "ENROLLED USER ID: " + uid
+          );
+        } else {
+          reticleTone = "reject";
+          setReceiptBanner(
+            "Enrollment Failed",
+            lastErrDetail || "Could not lock onto a clear face across 3 frames. Check front lighting.",
+            "reject",
+            false,
+            "CLAIMED USER ID: " + uid + " — ENROLLMENT FAILED"
+          );
+        }
+      } finally {
+        enrollBtn.disabled = false;
+      }
+    });
+
+    async function startLiveVerification() {
+      if (isStreaming) {
+        stopVerification(true);
+        return;
+      }
+      receiptActionsEl.classList.remove("visible");
+      chassisEl.className = "scanner-chassis";
+      flashLeftEl.style.backgroundColor = "";
+      flashRightEl.style.backgroundColor = "";
+      reticleTone = "idle";
+
+      const session = await ensureSession();
+      if (!session) return;
+      if (!(await ensureCamera())) return;
+
+      const uid = userIdEl.value.trim();
+      if (activePolicy.identity && !session.enrolled) {
+        isEnrolled = false;
+        updateStepper();
+        setReceiptBanner(
+          "Enrollment Required First",
+          "No enrolled template found for '" + uid + "'. Click Enroll Face before starting live verification.",
+          "warn",
+          false,
+          "CLAIMED USER ID: " + uid + " — NOT ENROLLED"
+        );
+        return;
+      }
+
+      isStreaming = true;
+      inFlight = false;
+      frameCounter = 0;
+      lastVideoTime = -1;
+      lastReplyMs = 0;
+      smoothedFps = 0;
+      updateStepper();
+
+      primaryVerifyBtn.textContent = "Stop Verification";
+      primaryVerifyBtn.className = "btn-danger";
+      streamStateTagEl.textContent = "VERIFYING LIVE";
+      streamStateTagEl.className = "hud-pill live";
+      setReceiptBanner("Opening Secure Stream...", "Connecting nonce-signed WebSocket channel.", "info", true);
+
+      const proto = location.protocol === "https:" ? "wss://" : "ws://";
+      ws = new WebSocket(
+        proto + location.host + "/ws/stream?session_nonce=" + encodeURIComponent(session.session_nonce)
+      );
+
+      ws.onopen = () => {
+        setReceiptBanner(
+          "Scanning 1:1 Identity & Liveness...",
+          "Hold steady facing the display while optical and 3D mesh telemetry complete.",
+          "info",
+          true
+        );
+        sendSingleFrame(session);
+      };
+
+      ws.onmessage = (evt) => {
+        inFlight = false;
+        const now = performance.now();
+        if (lastReplyMs > 0) {
+          const instFps = 1000 / Math.max(1, now - lastReplyMs);
+          smoothedFps = smoothedFps === 0 ? instFps : (0.7 * smoothedFps + 0.3 * instFps);
+          const vw = videoEl.videoWidth || 1280;
+          const vh = videoEl.videoHeight || 720;
+          cameraSpecTagEl.textContent = vw + "x" + vh + " | " + smoothedFps.toFixed(1) + "/s";
+        }
+        lastReplyMs = now;
+
+        const verdict = JSON.parse(evt.data);
+        updateTelemetry(verdict);
+
+        const fatalReasons = new Set([
+          "USER_NOT_ENROLLED",
+          "IDENTITY_MISMATCH",
+          "IAD_VIRTUAL_CAM_DRIVER",
+          "IAD_AUTOMATED_WEBDRIVER",
+          "IAD_NONCE_INVALID_OR_EXPIRED",
+          "WS_NONCE_INVALID_OR_EXPIRED"
+        ]);
+        const hasFatal = (verdict.reason_codes || []).some((r) => fatalReasons.has(r));
+        if (verdict.status === "PASS" || verdict.status === "REJECT_IDENTITY" || hasFatal) {
+          stopVerification(false);
+          return;
+        }
+        scheduleNextFrame(session);
+      };
+
+      ws.onerror = () => {
+        inFlight = false;
+        setReceiptBanner("Stream Transport Error", "Lost WebSocket connection to verification engine.", "reject", false);
+        stopVerification(false);
+      };
+
+      ws.onclose = () => {
+        if (isStreaming) stopVerification(false);
+      };
+    }
+
+    primaryVerifyBtn.addEventListener("click", startLiveVerification);
+    verifyAgainBtn.addEventListener("click", startLiveVerification);
+
+    switchUserBtn.addEventListener("click", () => {
+      stopVerification(false);
+      isEnrolled = false;
+      lastVerdict = null;
+      targetBox = null;
+      reticleTone = "idle";
+      chassisEl.className = "scanner-chassis";
+      flashLeftEl.style.backgroundColor = "";
+      flashRightEl.style.backgroundColor = "";
+      receiptActionsEl.classList.remove("visible");
+      userIdEl.value = "";
+      secretEl.value = "";
+      userIdEl.focus();
+      updateStepper();
+      setReceiptBanner(
+        "Enter New User Credentials",
+        "Provide a new Claimed User ID and secret, enroll their keyframe, and verify.",
+        "info",
+        false
+      );
+    });
+
+    copyJsonBtn.addEventListener("click", async () => {
+      if (!lastVerdict || !navigator.clipboard) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(lastVerdict, null, 2));
+        copyJsonBtn.textContent = "Copied!";
+        setTimeout(() => { copyJsonBtn.textContent = "Copy Verdict JSON"; }, 1400);
+      } catch (_err) {
+        // Ignore clipboard permission denial.
+      }
+    });
+
+    applyPolicyBtn.addEventListener("click", async () => {
+      applyPolicyBtn.disabled = true;
+      try {
+        const payload = {
+          identity: modIdentityEl.checked,
+          injection_shield: modIadEl.checked,
+          adaptive_liveness: modLivenessEl.checked,
+          av_sync: modAvSyncEl.checked,
+          min_required_assurance: modAssuranceEl.value
+        };
+        const res = await fetch("/v1/modules", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          activePolicy = await res.json();
+          applyPolicyBtn.textContent = "Policy Applied";
+          setTimeout(() => { applyPolicyBtn.textContent = "Apply Live Policy"; }, 1400);
+        }
+      } finally {
+        applyPolicyBtn.disabled = false;
+      }
+    });
+
+    fallbackBtn.addEventListener("click", async () => {
+      stopVerification(false);
+      const userId = userIdEl.value.trim();
+      const pin = secretEl.value;
+      if (!userId || !pin) {
+        setReceiptBanner(
+          "Credentials Required",
+          "Enter both Claimed User ID and a 4+ character PIN to verify via non-biometric fallback.",
+          "warn",
+          false
+        );
+        return;
+      }
+      setReceiptBanner("Verifying PBKDF2 Fallback PIN...", "Running constant-time fallback verification.", "info", true);
+      if (!activeNonce) {
+        const resInit = await fetch("/v1/session/init", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: userId, consent_granted: true })
+        });
+        if (resInit.ok) activeNonce = (await resInit.json()).session_nonce;
+      }
+      const res = await fetch("/v1/fallback/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_nonce: activeNonce,
+          user_id: userId,
+          fallback_type: "pin",
+          token: pin
+        })
+      });
+      if (res.ok) {
+        updateTelemetry(await res.json());
+      } else {
+        setReceiptBanner(
+          "Fallback PIN Rejected",
+          "Session expired or PIN format invalid (minimum 4 characters).",
+          "reject",
+          false,
+          "CLAIMED USER ID: " + userId + " — NOT VERIFIED"
+        );
+      }
+    });
+
+    refreshCameraDevices();
+    syncServerPolicy();
+    updateStepper();
+    if (!hudRafId) hudRafId = requestAnimationFrame(drawHudLoop);
+  </script>
+</body>
+</html>

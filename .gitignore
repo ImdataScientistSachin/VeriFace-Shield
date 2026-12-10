@@ -1,0 +1,43 @@
+# Python & virtual environment
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Downloaded model weights & local biometric vaults (never commit)
+models/weights/*.onnx
+models/weights/*.task
+*.db
+*.sqlite
+*.sqlite3
+*.jsonl
+.env
+reports/
+
+# Credentials & secrets (never commit)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+private/
+.huggingface/
+hf_token*
+
+# Documentation, personal, interview, and internal planning material (kept locally, not published)
+docs/
+INSTRUCTION.md
+PROJECT_STATUS.md
+veriface-shield-plan.md
+world-class-ui-upgrade.md
+*.code-workspace
+
+# Screenshots and captures (may contain faces)
+*.png
+*.jpg
+*.jpeg

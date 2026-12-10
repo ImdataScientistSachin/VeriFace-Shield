@@ -1,0 +1,39 @@
+name: Deploy to Hugging Face Space
+
+# One-time setup (repo Settings > Secrets and variables > Actions):
+#   secret   HF_TOKEN       Hugging Face access token with write access
+#   variable HF_SPACE_REPO  "<hf-username>/<space-name>" (Space SDK: Gradio)
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Push to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_REPO: ${{ vars.HF_SPACE_REPO }}
+        run: |
+          test -n "$HF_TOKEN" && test -n "$HF_SPACE_REPO" || { echo "Set HF_TOKEN secret and HF_SPACE_REPO variable"; exit 1; }
+          rm -rf .git .github Dockerfile .dockerignore
+          {
+            printf -- '---\ntitle: VeriFace-Shield\nemoji: 🛡️\ncolorFrom: gray\ncolorTo: blue\nsdk: gradio\napp_file: space_app.py\napp_port: 7860\npinned: false\n---\n\n'
+            cat README.md
+          } > README.tmp && mv README.tmp README.md
+          git init -q -b main
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy ${GITHUB_SHA}"
+          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" main
